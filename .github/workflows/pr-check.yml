@@ -1,36 +1,37 @@
 name: PR Check
 
-# D8 Pipeline Pollution Demo - VULNERABLE workflow (Activities 1 and 2)
+# D8 Pipeline Pollution Demo - HARDENED workflow (Activity 3)
 #
-# This workflow contains THREE deliberate security problems for the demo:
-#   1. Actions pinned to mutable tags (@v4), not immutable SHAs
-#   2. No permissions block (GITHUB_TOKEN gets broad default write access)
-#   3. Untrusted input (the PR title) interpolated directly into a run step,
-#      which allows script injection
-#
-# DO NOT use this as a template. See ../hardened for the corrected version.
+# Every problem from ../vulnerable is fixed here:
+#   1. Action pinned to an immutable full-length commit SHA (not a tag)
+#   2. Explicit least-privilege permissions block
+#   3. Untrusted input (PR title) passed via an environment variable, not
+#      interpolated directly into the run step (no script injection)
 
 on:
   pull_request:
     branches: [ main ]
 
-# PROBLEM 2: no top-level permissions block. The GITHUB_TOKEN therefore gets
-# the broad default permissions, more than this workflow needs.
+# FIX 2: explicit least-privilege permissions. This workflow only reads the
+# repo, so it gets read-only. The GITHUB_TOKEN can do nothing else.
+permissions:
+  contents: read
 
 jobs:
   greet:
     runs-on: ubuntu-latest
     steps:
-      # PROBLEM 1: action pinned to a mutable tag. If someone force-pushes the
-      # v4 tag (as happened in the real Trivy and tj-actions attacks), this
-      # silently runs attacker code.
-      - uses: actions/checkout@v4
+      # FIX 1: pinned to a full-length commit SHA, with the version as a
+      # comment for readability. A moved tag can no longer inject code here.
+      # Verify the SHA yourself with:
+      #   git ls-remote https://github.com/actions/checkout refs/tags/v5.0.0
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
 
-      # PROBLEM 3: the PR title is untrusted input. Interpolating it directly
-      # into a run step lets an attacker put shell commands in the title and
-      # have them execute on the runner. This is the Nx s1ngularity attack
-      # pattern (August 2025).
+      # FIX 3: the untrusted PR title is bound to an environment variable and
+      # referenced as "$PR_TITLE". The shell treats it as literal data, not
+      # code, so command injection via the title no longer works.
       - name: Greet the contributor
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
-          echo "Thanks for the pull request titled: ${{ github.event.pull_request.title }}"
-#
+          echo "Thanks for the pull request titled: $PR_TITLE"
