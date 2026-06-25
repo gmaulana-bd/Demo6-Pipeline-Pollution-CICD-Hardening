@@ -32,6 +32,8 @@ jobs:
       # have them execute on the runner. This is the Nx s1ngularity attack
       # pattern (August 2025).
       - name: Greet the contributor
+        env:
+          DEPLOY_API_KEY: ${{ secrets.DEPLOY_API_KEY }}
         run: |
           echo "Thanks for the pull request titled: ${{ github.event.pull_request.title }}"
 #
